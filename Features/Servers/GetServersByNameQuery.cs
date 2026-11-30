@@ -1,9 +1,8 @@
-﻿using System.Data;
+﻿using System.Data.Common;
 using System.Text;
 
-using Dapper;
-
 using Features.Shared.Constraints;
+using Features.Shared.Data;
 using Features.Shared.Parameters;
 
 using FluentValidation;
@@ -44,7 +43,7 @@ namespace Features.Servers
     public class GetServersByNameParametersValidator : AbstractValidator<GetServersByNameParameters>;
 
     [Handler]
-    public sealed partial class GetServersByNameQuery([FromKeyedServices(DatabaseConnectionType.Servers)] IDbConnection connection)
+    public sealed partial class GetServersByNameQuery([FromKeyedServices(DatabaseConnectionType.Servers)] DbConnection connection)
     {
         public sealed record Query(GetServersByNameParameters Parameters)
             : DefaultCachedQuery($"{nameof(GetServersByNameQuery)}_{Parameters.Key()}", false);
@@ -54,7 +53,7 @@ namespace Features.Servers
             var parameters = query.Parameters;
 
             var conditions = new List<string>();
-            var dynamicParams = new DynamicParameters();
+            var dynamicParams = new SqlParameters();
 
             if (!string.IsNullOrWhiteSpace(parameters.SearchTerm))
             {
@@ -77,12 +76,11 @@ namespace Features.Servers
                 ORDER BY Url
                 LIMIT @PageSize OFFSET @Offset;";
 
-            using var multi = await connection.QueryMultipleAsync(
-                new CommandDefinition(sql, dynamicParams, cancellationToken: cancellationToken)
-            );
-
-            int totalCount = await multi.ReadFirstAsync<int>();
-            var servers = await multi.ReadAsync<ServerDto>();
+            var (totalCount, servers) = await connection.ReadPagedAsync(
+                sql,
+                dynamicParams,
+                DtoReaders.ReadServer,
+                cancellationToken);
 
             var data = new StaticPagedList<ServerDto>(servers, parameters.PageNumber, parameters.PageSize, totalCount);
             return data;

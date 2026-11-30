@@ -1,8 +1,7 @@
-﻿using System.Data;
-
-using Dapper;
+﻿using System.Data.Common;
 
 using Features.Shared.Constraints;
+using Features.Shared.Data;
 
 using FluentValidation;
 
@@ -15,7 +14,7 @@ using X.PagedList;
 namespace Features.Villages
 {
     [Handler]
-    public sealed partial class GetInactiveVillagesQuery([FromKeyedServices(DatabaseConnectionType.Villages)] IDbConnection connection)
+    public sealed partial class GetInactiveVillagesQuery([FromKeyedServices(DatabaseConnectionType.Villages)] DbConnection connection)
     {
         public sealed record Query(GetInactiveVillagesParameters Parameters)
             : DefaultCachedQuery($"{nameof(GetInactiveVillagesQuery)}_{Parameters.Key()}");
@@ -23,7 +22,7 @@ namespace Features.Villages
         private async ValueTask<IPagedList<DetailVillageDto>> HandleAsync(Query query, CancellationToken cancellationToken)
         {
             var parameters = query.Parameters;
-            var (whereClause, dynamicParams) = parameters.GetDapperFilter();
+            var (whereClause, dynamicParams) = parameters.GetSqlFilter();
 
             var inactiveDate = DateTime.Today.AddDays(-parameters.InactiveDays);
             dynamicParams.Add("InactiveDays", parameters.InactiveDays);
@@ -112,14 +111,11 @@ namespace Features.Villages
                 ORDER BY Distance
                 LIMIT @PageSize OFFSET @Offset;";
 
-            using var multi = await connection.QueryMultipleAsync(new(
+            var (totalCount, playersList) = await connection.ReadPagedAsync(
                 sql,
                 dynamicParams,
-                cancellationToken: cancellationToken)
-            );
-
-            int totalCount = await multi.ReadFirstAsync<int>();
-            var playersList = await multi.ReadAsync<DetailVillageDto>();
+                DtoReaders.ReadDetailVillage,
+                cancellationToken);
 
             var data = new StaticPagedList<DetailVillageDto>(playersList, parameters.PageNumber, parameters.PageSize, totalCount);
             return data;

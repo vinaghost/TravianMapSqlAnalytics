@@ -1,8 +1,7 @@
-﻿using System.Data;
-
-using Dapper;
+﻿using System.Data.Common;
 
 using Features.Shared.Constraints;
+using Features.Shared.Data;
 
 using Immediate.Handlers.Shared;
 
@@ -11,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Features.Servers
 {
     [Handler]
-    public sealed partial class IsValidServerUrlQuery([FromKeyedServices(DatabaseConnectionType.Servers)] IDbConnection connection)
+    public sealed partial class IsValidServerUrlQuery([FromKeyedServices(DatabaseConnectionType.Servers)] DbConnection connection)
     {
         public sealed record Query(string ServerUrl) : DefaultCachedQuery($"{nameof(IsValidServerUrlQuery)}_{ServerUrl}", false);
 
@@ -25,13 +24,10 @@ namespace Features.Servers
                 WHERE Url = @ServerUrl
                 LIMIT 1;";
 
-            var exists = await connection.ExecuteScalarAsync<int?>(new(
+            return await connection.ExistsAsync(
                 sql,
-                new { ServerUrl = serverUrl },
-                cancellationToken: cancellationToken)
-            );
-
-            return exists.HasValue;
+                new SqlParameters().Add("ServerUrl", serverUrl),
+                cancellationToken);
         }
     }
 }

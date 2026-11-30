@@ -1,10 +1,9 @@
-﻿using System.Data;
+﻿using System.Data.Common;
 using System.Text;
-
-using Dapper;
 
 using Features.Players;
 using Features.Shared.Constraints;
+using Features.Shared.Data;
 using Features.Shared.Parameters;
 
 using FluentValidation;
@@ -20,7 +19,7 @@ using X.PagedList;
 namespace Features.Villages
 {
     [Handler]
-    public sealed partial class GetVillagesQuery([FromKeyedServices(DatabaseConnectionType.Villages)] IDbConnection connection)
+    public sealed partial class GetVillagesQuery([FromKeyedServices(DatabaseConnectionType.Villages)] DbConnection connection)
     {
         public sealed record Query(GetVillagesParameters Parameters)
             : DefaultCachedQuery($"{nameof(GetVillagesQuery)}_{Parameters.Key()}");
@@ -28,7 +27,7 @@ namespace Features.Villages
         private async ValueTask<IPagedList<DetailVillageDto>> HandleAsync(Query query, CancellationToken cancellationToken)
         {
             var parameters = query.Parameters;
-            var (whereClause, dynamicParams) = parameters.GetDapperFilter();
+            var (whereClause, dynamicParams) = parameters.GetSqlFilter();
 
             int offset = (parameters.PageNumber - 1) * parameters.PageSize;
             dynamicParams.Add("Offset", offset);
@@ -93,14 +92,11 @@ namespace Features.Villages
                 ORDER BY Distance
                 LIMIT @PageSize OFFSET @Offset;";
 
-            using var multi = await connection.QueryMultipleAsync(new(
+            var (totalCount, playersList) = await connection.ReadPagedAsync(
                 sql,
                 dynamicParams,
-                cancellationToken: cancellationToken)
-            );
-
-            int totalCount = await multi.ReadFirstAsync<int>();
-            var playersList = await multi.ReadAsync<DetailVillageDto>();
+                DtoReaders.ReadDetailVillage,
+                cancellationToken);
 
             var data = new StaticPagedList<DetailVillageDto>(playersList, parameters.PageNumber, parameters.PageSize, totalCount);
             return data;
@@ -147,36 +143,32 @@ namespace Features.Villages
             return sb.ToString();
         }
 
-        public (string WhereClause, DynamicParameters Parameters) GetDapperFilter()
+        public (string WhereClause, SqlParameters Parameters) GetSqlFilter()
         {
             var conditions = new List<string>();
-            var dynamicParams = new DynamicParameters();
+            var dynamicParams = new SqlParameters();
 
             conditions.Add("v.IsDestroyed = 0");
             conditions.Add("p.IsDeleted = 0");
 
             if (Players?.Count > 0)
             {
-                conditions.Add("p.Id IN @Players");
-                dynamicParams.Add("Players", Players);
+                conditions.Add($"p.Id IN {dynamicParams.AddList("Players", Players)}");
             }
             else
             {
                 if (ExcludePlayers?.Count > 0)
                 {
-                    conditions.Add("p.Id NOT IN @ExcludePlayers");
-                    dynamicParams.Add("ExcludePlayers", ExcludePlayers);
+                    conditions.Add($"p.Id NOT IN {dynamicParams.AddList("ExcludePlayers", ExcludePlayers)}");
                 }
 
                 if (Alliances?.Count > 0)
                 {
-                    conditions.Add("p.AllianceId IN @Alliances");
-                    dynamicParams.Add("Alliances", Alliances);
+                    conditions.Add($"p.AllianceId IN {dynamicParams.AddList("Alliances", Alliances)}");
                 }
                 else if (ExcludeAlliances?.Count > 0)
                 {
-                    conditions.Add("p.AllianceId NOT IN @ExcludeAlliances");
-                    dynamicParams.Add("ExcludeAlliances", ExcludeAlliances);
+                    conditions.Add($"p.AllianceId NOT IN {dynamicParams.AddList("ExcludeAlliances", ExcludeAlliances)}");
                 }
             }
 

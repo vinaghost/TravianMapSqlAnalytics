@@ -1,9 +1,8 @@
-﻿using System.Data;
+﻿using System.Data.Common;
 using System.Text;
 
-using Dapper;
-
 using Features.Shared.Constraints;
+using Features.Shared.Data;
 using Features.Shared.Parameters;
 
 using FluentValidation;
@@ -37,7 +36,7 @@ namespace Features.Alliances
     }
 
     [Handler]
-    public sealed partial class GetAlliancesByNameQuery([FromKeyedServices(DatabaseConnectionType.Villages)] IDbConnection connection)
+    public sealed partial class GetAlliancesByNameQuery([FromKeyedServices(DatabaseConnectionType.Villages)] DbConnection connection)
     {
         public sealed record Query(GetAlliancesByNameParameters Parameters)
             : DefaultCachedQuery($"{nameof(GetAlliancesByNameQuery)}_{Parameters.Key()}");
@@ -47,7 +46,7 @@ namespace Features.Alliances
             var parameters = query.Parameters;
 
             var conditions = new List<string> { "PlayerCount > 0" };
-            var dynamicParams = new DynamicParameters();
+            var dynamicParams = new SqlParameters();
 
             if (!string.IsNullOrWhiteSpace(parameters.SearchTerm))
             {
@@ -73,14 +72,11 @@ namespace Features.Alliances
                 ORDER BY Name
                 LIMIT @PageSize OFFSET @Offset;";
 
-            using var multi = await connection.QueryMultipleAsync(new(
+            var (totalCount, alliances) = await connection.ReadPagedAsync(
                 sql,
                 dynamicParams,
-                cancellationToken: cancellationToken)
-            );
-
-            int totalCount = await multi.ReadFirstAsync<int>();
-            var alliances = await multi.ReadAsync<AllianceDto>();
+                DtoReaders.ReadAlliance,
+                cancellationToken);
 
             return new StaticPagedList<AllianceDto>(alliances, parameters.PageNumber, parameters.PageSize, totalCount);
         }

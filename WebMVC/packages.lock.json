@@ -4,9 +4,9 @@
     "net10.0": {
       "Microsoft.NET.ILLink.Tasks": {
         "type": "Direct",
-        "requested": "[10.0.14, )",
-        "resolved": "10.0.14",
-        "contentHash": "YlTamXppEQls6DYWt7RdUuwWDb0lyw/vXCaGeQpLCpsLmfwGuCkOz/vIGgMTV7ECsJcavkCOkxZXv9s8rdAHkQ=="
+        "requested": "[10.0.15, )",
+        "resolved": "10.0.15",
+        "contentHash": "u0WnRcZgBZYHlVFpbe/3Adpmb9rmNJ8/fmEwqc/xjB7fFppq+gfaLJd3Sdaw+J02zV0eP/T9dneQ3Dv5jWw6bw=="
       },
       "X.PagedList.Mvc.Bootstrap4": {
         "type": "Direct",
@@ -26,11 +26,6 @@
           "X.PagedList": "10.6.0"
         }
       },
-      "Dapper": {
-        "type": "Transitive",
-        "resolved": "2.1.89",
-        "contentHash": "1VjFE664wnxvuhlgP8kS4PeFFF4jqD3VkbIHW6Zlc52zuibgcz5ICnIHcQXlTp6pURpPNGLV0ZpNe5x9KePJnA=="
-      },
       "FluentValidation": {
         "type": "Transitive",
         "resolved": "12.2.0",
@@ -46,8 +41,8 @@
       },
       "Immediate.Handlers": {
         "type": "Transitive",
-        "resolved": "4.2.0",
-        "contentHash": "GVegA32Emj2bedtKgqyZcKUBvhpkSMgaxXCW1x6MAX/jnq7irfWO6+YD8njU8qnxO/gYKyWx63b/X49WB2qC5A=="
+        "resolved": "4.4.0",
+        "contentHash": "K+eIUQsTARn7JQxWhYCaRd1S/O03moB+0ThxlpEUKICn9Q8vpkksFZeN1XvuxT+tdupR4yYgPmCgwwz5aOp7Uw=="
       },
       "Microsoft.Extensions.DependencyModel": {
         "type": "Transitive",
@@ -56,8 +51,8 @@
       },
       "MySqlConnector": {
         "type": "Transitive",
-        "resolved": "2.6.2",
-        "contentHash": "dlTc/tsBa42szdvpj4nrHvQVUb0gsMwR9HT6J0Zz2OSqfP0CdYlGw+qQPqCpbnO97idfvclSjKYtM6y5QaBQaQ=="
+        "resolved": "3.0.0",
+        "contentHash": "ioYpdWl4xa9iVNsnWzIsYUuSr5MJ3KRZJ69QvzQdfDd1ax6s6GDXs65gCTt/eY/fzG4IiYxCgiu5urWUfk3AwQ=="
       },
       "Serilog": {
         "type": "Transitive",
@@ -174,11 +169,10 @@
       "features": {
         "type": "Project",
         "dependencies": {
-          "Dapper": "[2.1.89, )",
           "FluentValidation": "[12.2.0, )",
           "FluentValidation.DependencyInjectionExtensions": "[12.2.0, )",
-          "Immediate.Handlers": "[4.2.0, )",
-          "MySqlConnector": "[2.6.2, )",
+          "Immediate.Handlers": "[4.4.0, )",
+          "MySqlConnector": "[3.0.0, )",
           "Serilog.AspNetCore": "[10.0.0, )",
           "Serilog.Exceptions": "[8.4.0, )",
           "Serilog.Sinks.Async": "[2.1.0, )",

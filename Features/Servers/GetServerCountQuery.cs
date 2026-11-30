@@ -1,8 +1,7 @@
-﻿using System.Data;
-
-using Dapper;
+﻿using System.Data.Common;
 
 using Features.Shared.Constraints;
+using Features.Shared.Data;
 
 using Immediate.Handlers.Shared;
 
@@ -11,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Features.Servers
 {
     [Handler]
-    public sealed partial class GetServerCountQuery([FromKeyedServices(DatabaseConnectionType.Servers)] IDbConnection connection)
+    public sealed partial class GetServerCountQuery([FromKeyedServices(DatabaseConnectionType.Servers)] DbConnection connection)
     {
         public sealed record Query() : DefaultCachedQuery(nameof(GetServerCountQuery), false);
 
@@ -19,11 +18,7 @@ namespace Features.Servers
         {
             const string sql = "SELECT COUNT(*) FROM Servers;";
 
-            var count = await connection.ExecuteScalarAsync<int>(
-                new CommandDefinition(sql, cancellationToken: cancellationToken)
-            );
-
-            return count;
+            return await connection.ReadCountAsync(sql, null, cancellationToken);
         }
     }
 }

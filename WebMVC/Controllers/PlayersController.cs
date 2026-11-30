@@ -2,8 +2,6 @@
 using Features.Populations;
 using Features.Villages;
 
-using FeaturesFeatures.Players;
-
 using FluentValidation;
 
 using Microsoft.AspNetCore.Mvc;

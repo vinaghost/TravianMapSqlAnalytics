@@ -1,8 +1,7 @@
-﻿using System.Data;
-
-using Dapper;
+﻿using System.Data.Common;
 
 using Features.Shared.Constraints;
+using Features.Shared.Data;
 
 using Immediate.Handlers.Shared;
 
@@ -11,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Features.Villages
 {
     [Handler]
-    public sealed partial class GetVillagesByPlayerIdQuery([FromKeyedServices(DatabaseConnectionType.Villages)] IDbConnection connection)
+    public sealed partial class GetVillagesByPlayerIdQuery([FromKeyedServices(DatabaseConnectionType.Villages)] DbConnection connection)
     {
         public sealed record Query(int PlayerId) : DefaultCachedQuery($"{nameof(GetVillagesByPlayerIdQuery)}_{PlayerId}");
 
@@ -32,13 +31,11 @@ namespace Features.Villages
                 FROM Villages
                 WHERE PlayerId = @PlayerId AND IsDestroyed = 0;";
 
-            var villages = await connection.QueryAsync<VillageDto>(new(
+            return await connection.ReadListAsync(
                 sql,
-                new { PlayerId = playerId },
-                cancellationToken: cancellationToken)
-            );
-
-            return [.. villages];
+                new SqlParameters().Add("PlayerId", playerId),
+                DtoReaders.ReadVillage,
+                cancellationToken);
         }
     }
 }

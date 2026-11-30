@@ -1,4 +1,4 @@
-﻿using System.Data;
+﻿using System.Data.Common;
 
 using Features.Shared.Behaviors;
 using Features.Shared.Services;
@@ -63,7 +63,7 @@ namespace Features
                 return dataSourceBuilder.Build();
             });
 
-            builder.Services.AddKeyedScoped<IDbConnection>(DatabaseConnectionType.Villages, (serviceProvider, serviceKey) =>
+            builder.Services.AddKeyedScoped<DbConnection>(DatabaseConnectionType.Villages, (serviceProvider, serviceKey) =>
             {
                 var serverCache = serviceProvider.GetRequiredService<ServerCache>();
                 if (serverCache.Server is null)
@@ -77,7 +77,7 @@ namespace Features
                 return connection;
             });
 
-            builder.Services.AddKeyedScoped<IDbConnection>(DatabaseConnectionType.Servers, (serviceProvider, serviceKey) =>
+            builder.Services.AddKeyedScoped<DbConnection>(DatabaseConnectionType.Servers, (serviceProvider, serviceKey) =>
             {
                 var dataSource = serviceProvider.GetRequiredService<MySqlDataSource>();
                 var connection = dataSource.CreateConnection();

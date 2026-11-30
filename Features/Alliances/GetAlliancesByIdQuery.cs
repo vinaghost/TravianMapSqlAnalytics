@@ -1,8 +1,7 @@
-﻿using System.Data;
-
-using Dapper;
+﻿using System.Data.Common;
 
 using Features.Shared.Constraints;
+using Features.Shared.Data;
 using Features.Shared.Parameters;
 
 using FluentValidation;
@@ -19,7 +18,7 @@ namespace Features.Alliances
     }
 
     [Handler]
-    public sealed partial class GetAlliancesByIdQuery([FromKeyedServices(DatabaseConnectionType.Villages)] IDbConnection connection)
+    public sealed partial class GetAlliancesByIdQuery([FromKeyedServices(DatabaseConnectionType.Villages)] DbConnection connection)
     {
         public sealed record Query(GetAlliancesByIdParameters Parameters)
             : DefaultCachedQuery($"{nameof(GetAlliancesByIdQuery)}_{Parameters.Key()}");
@@ -29,18 +28,21 @@ namespace Features.Alliances
             var ids = query.Parameters.Ids.Distinct().ToList();
             if (ids.Count == 0) return [];
 
-            const string sql = @"
-                SELECT Id, Name, PlayerCount
+            var parameters = new SqlParameters();
+            var idList = parameters.AddList("Ids", ids);
+
+            var sql = $@"
+                SELECT Id AS AllianceId, Name AS AllianceName, PlayerCount
                 FROM Alliances
-                WHERE Id IN @Ids";
+                WHERE Id IN {idList}";
 
-            var alliances = await connection.QueryAsync<AllianceDto>(new(
+            var alliances = await connection.ReadListAsync(
                 sql,
-                new { Ids = ids },
-                cancellationToken: cancellationToken)
-            );
+                parameters,
+                DtoReaders.ReadAlliance,
+                cancellationToken);
 
-            return [.. alliances];
+            return alliances;
         }
     }
 

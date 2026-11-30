@@ -1,6 +1,6 @@
 ﻿using System.Text;
 
-using Dapper;
+using Features.Shared.Data;
 
 using FluentValidation;
 
@@ -63,33 +63,29 @@ namespace Features.Players
             return false;
         }
 
-        public static (string WhereClause, DynamicParameters Parameters) GetDapperFilter(this IPlayerFilterParameters parameters)
+        public static (string WhereClause, SqlParameters Parameters) GetSqlFilter(this IPlayerFilterParameters parameters)
         {
             var conditions = new List<string>();
-            var dynamicParams = new DynamicParameters();
+            var dynamicParams = new SqlParameters();
 
             if (parameters.Players?.Count > 0)
             {
-                conditions.Add("p.Id IN @Players");
-                dynamicParams.Add("Players", parameters.Players);
+                conditions.Add($"p.Id IN {dynamicParams.AddList("Players", parameters.Players)}");
             }
             else
             {
                 if (parameters.ExcludePlayers?.Count > 0)
                 {
-                    conditions.Add("p.Id NOT IN @ExcludePlayers");
-                    dynamicParams.Add("ExcludePlayers", parameters.ExcludePlayers);
+                    conditions.Add($"p.Id NOT IN {dynamicParams.AddList("ExcludePlayers", parameters.ExcludePlayers)}");
                 }
 
                 if (parameters.Alliances?.Count > 0)
                 {
-                    conditions.Add("p.AllianceId IN @Alliances");
-                    dynamicParams.Add("Alliances", parameters.Alliances);
+                    conditions.Add($"p.AllianceId IN {dynamicParams.AddList("Alliances", parameters.Alliances)}");
                 }
                 else if (parameters.ExcludeAlliances?.Count > 0)
                 {
-                    conditions.Add("p.AllianceId NOT IN @ExcludeAlliances");
-                    dynamicParams.Add("ExcludeAlliances", parameters.ExcludeAlliances);
+                    conditions.Add($"p.AllianceId NOT IN {dynamicParams.AddList("ExcludeAlliances", parameters.ExcludeAlliances)}");
                 }
             }
 

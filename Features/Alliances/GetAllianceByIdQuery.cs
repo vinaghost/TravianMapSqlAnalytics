@@ -1,8 +1,7 @@
-﻿using System.Data;
-
-using Dapper;
+﻿using System.Data.Common;
 
 using Features.Shared.Constraints;
+using Features.Shared.Data;
 
 using Immediate.Handlers.Shared;
 
@@ -11,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Features.Alliances
 {
     [Handler]
-    public sealed partial class GetAllianceByIdQuery([FromKeyedServices(DatabaseConnectionType.Villages)] IDbConnection connection)
+    public sealed partial class GetAllianceByIdQuery([FromKeyedServices(DatabaseConnectionType.Villages)] DbConnection connection)
     {
         public sealed record Query(int AllianceId)
             : DefaultCachedQuery($"{nameof(GetAllianceByIdQuery)}_{AllianceId}");
@@ -26,12 +25,11 @@ namespace Features.Alliances
                 FROM Alliances
                 WHERE Id = @allianceId
                 LIMIT 1;";
-            var alliance = await connection.QueryFirstOrDefaultAsync<AllianceDto>(new(
-                commandText: sql,
-                parameters: new { allianceId = query.AllianceId },
-                cancellationToken: cancellationToken
-            ));
-            return alliance;
+            return await connection.ReadFirstOrDefaultAsync(
+                sql,
+                new SqlParameters().Add("allianceId", query.AllianceId),
+                DtoReaders.ReadAlliance,
+                cancellationToken);
         }
     }
 }

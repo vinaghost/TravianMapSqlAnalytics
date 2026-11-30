@@ -1,8 +1,7 @@
-﻿using System.Data;
-
-using Dapper;
+﻿using System.Data.Common;
 
 using Features.Shared.Constraints;
+using Features.Shared.Data;
 
 using Immediate.Handlers.Shared;
 
@@ -11,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Features.Players
 {
     [Handler]
-    public sealed partial class GetPlayerByIdQuery([FromKeyedServices(DatabaseConnectionType.Villages)] IDbConnection connection)
+    public sealed partial class GetPlayerByIdQuery([FromKeyedServices(DatabaseConnectionType.Villages)] DbConnection connection)
     {
         public sealed record Query(int PlayerId)
             : DefaultCachedQuery($"{nameof(GetPlayerByIdQuery)}_{PlayerId}");
@@ -32,12 +31,11 @@ namespace Features.Players
                 WHERE p.Id = @PlayerId
                 LIMIT 1;";
 
-            var player = await connection.QueryFirstOrDefaultAsync<PlayerDto>(new(
+            return await connection.ReadFirstOrDefaultAsync(
                 sql,
-                new { PlayerId = playerId },
-                cancellationToken: cancellationToken)
-            );
-            return player;
+                new SqlParameters().Add("PlayerId", playerId),
+                DtoReaders.ReadPlayer,
+                cancellationToken);
         }
     }
 }

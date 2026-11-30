@@ -1,8 +1,7 @@
-﻿using System.Data;
-
-using Dapper;
+﻿using System.Data.Common;
 
 using Features.Shared.Constraints;
+using Features.Shared.Data;
 
 using Immediate.Handlers.Shared;
 
@@ -11,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Features.Populations
 {
     [Handler]
-    public sealed partial class GetVillagesPopulationHistoryQuery([FromKeyedServices(DatabaseConnectionType.Villages)] IDbConnection connection)
+    public sealed partial class GetVillagesPopulationHistoryQuery([FromKeyedServices(DatabaseConnectionType.Villages)] DbConnection connection)
     {
         public sealed record Query(PopulationParameters Parameters)
             : DefaultCachedQuery($"{nameof(GetVillagesPopulationHistoryQuery)}_{Parameters.Key()}");
@@ -26,33 +25,43 @@ namespace Features.Populations
 
             var filterDate = DateTime.Today.AddDays(-query.Parameters.Days);
 
-            const string sql = @"
+            var parameters = new SqlParameters();
+            var idList = parameters.AddList("Ids", ids);
+            parameters.Add("FilterDate", filterDate);
+
+            var sql = $@"
                 SELECT
                     VillagesId,
                     SnapshotDate,
                     Population,
                     ChangePopulation
                 FROM VillagesHistory
-                WHERE VillagesId IN @Ids
+                WHERE VillagesId IN {idList}
                   AND SnapshotDate >= @FilterDate
                 ORDER BY SnapshotDate DESC;";
 
-            var rawHistory = await connection.QueryAsync<dynamic>(new(
+            var rawHistory = await connection.ReadListAsync(
                 sql,
-                new { Ids = ids, FilterDate = filterDate },
-                cancellationToken: cancellationToken)
-            );
+                parameters,
+                reader => new HistoryRow(
+                    reader.GetInt32(0),
+                    reader.GetDateTime(1),
+                    reader.GetInt32(2),
+                    reader.GetInt32(3)),
+                cancellationToken);
 
             return rawHistory
-                .GroupBy(x => (int)x.VillagesId)
+                .GroupBy(x => x.VillagesId)
                 .ToDictionary(
                     group => group.Key,
                     group => group.Select(row => new PopulationDto(
-                        (DateTime)row.SnapshotDate,
-                        (int)row.Population,
-                        (int)row.ChangePopulation
+                        row.SnapshotDate,
+                        row.Population,
+                        row.ChangePopulation
                     )).ToList()
                 );
         }
+
+        private sealed record HistoryRow(int VillagesId, DateTime SnapshotDate, int Population, int ChangePopulation);
     }
 }

@@ -1,9 +1,8 @@
-﻿using System.Data;
+﻿using System.Data.Common;
 using System.Text;
 
-using Dapper;
-
 using Features.Shared.Constraints;
+using Features.Shared.Data;
 using Features.Shared.Parameters;
 
 using FluentValidation;
@@ -44,7 +43,7 @@ namespace Features.Players
     }
 
     [Handler]
-    public sealed partial class GetPlayersQuery([FromKeyedServices(DatabaseConnectionType.Villages)] IDbConnection connection)
+    public sealed partial class GetPlayersQuery([FromKeyedServices(DatabaseConnectionType.Villages)] DbConnection connection)
     {
         public sealed record Query(GetPlayersParameters Parameters)
             : DefaultCachedQuery($"{nameof(GetPlayersQuery)}_{Parameters.Key()}");
@@ -52,7 +51,7 @@ namespace Features.Players
         private async ValueTask<IPagedList<PlayerDto>> HandleAsync(Query query, CancellationToken cancellationToken)
         {
             var parameters = query.Parameters;
-            var (whereClause, dynamicParams) = parameters.GetDapperFilter();
+            var (whereClause, dynamicParams) = parameters.GetSqlFilter();
 
             int offset = (parameters.PageNumber - 1) * parameters.PageSize;
             dynamicParams.Add("Offset", offset);
@@ -76,14 +75,11 @@ namespace Features.Players
                 ORDER BY p.VillageCount DESC
                 LIMIT @PageSize OFFSET @Offset;";
 
-            using var multi = await connection.QueryMultipleAsync(new(
+            var (totalCount, playersList) = await connection.ReadPagedAsync(
                 sql,
                 dynamicParams,
-                cancellationToken: cancellationToken)
-            );
-
-            int totalCount = await multi.ReadFirstAsync<int>();
-            var playersList = await multi.ReadAsync<PlayerDto>();
+                DtoReaders.ReadPlayer,
+                cancellationToken);
 
             var data = new StaticPagedList<PlayerDto>(playersList, parameters.PageNumber, parameters.PageSize, totalCount);
 

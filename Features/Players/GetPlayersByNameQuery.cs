@@ -1,11 +1,10 @@
-﻿using System.Data;
+﻿using System.Data.Common;
 using System.Text;
-
-using Dapper;
 
 using Features;
 using Features.Players;
 using Features.Shared.Constraints;
+using Features.Shared.Data;
 using Features.Shared.Parameters;
 
 using FluentValidation;
@@ -16,7 +15,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 using X.PagedList;
 
-namespace FeaturesFeatures.Players
+namespace Features.Players
 {
     public record GetPlayersByNameParameters : IPaginationParameters, ISearchTermParameters, IParameters
     {
@@ -39,7 +38,7 @@ namespace FeaturesFeatures.Players
     }
 
     [Handler]
-    public sealed partial class GetPlayersByNameQuery([FromKeyedServices(DatabaseConnectionType.Villages)] IDbConnection connection)
+    public sealed partial class GetPlayersByNameQuery([FromKeyedServices(DatabaseConnectionType.Villages)] DbConnection connection)
     {
         public sealed record Query(GetPlayersByNameParameters Parameters)
             : DefaultCachedQuery($"{nameof(GetPlayersByNameQuery)}_{Parameters.Key()}");
@@ -49,7 +48,7 @@ namespace FeaturesFeatures.Players
             var parameters = query.Parameters;
             // 1. Setup dynamic where clause conditions
             var conditions = new List<string>();
-            var dynamicParams = new DynamicParameters();
+            var dynamicParams = new SqlParameters();
 
             if (!string.IsNullOrWhiteSpace(parameters.SearchTerm))
             {
@@ -66,7 +65,7 @@ namespace FeaturesFeatures.Players
             string sql = $@"
                 SELECT COUNT(*)
                 FROM Players p
-                INNER JOIN Alliances a ON p.AllianceId = a.Id
+                INNER JOIN Alliances a ON p.AllianceId = a.Id AND p.IsDeleted = 0
                 WHERE {whereClause};
 
                 SELECT
@@ -82,14 +81,11 @@ namespace FeaturesFeatures.Players
                 ORDER BY p.Name
                 LIMIT @PageSize OFFSET @Offset;";
 
-            using var multi = await connection.QueryMultipleAsync(new(
+            var (totalCount, players) = await connection.ReadPagedAsync(
                 sql,
                 dynamicParams,
-                cancellationToken: cancellationToken)
-            );
-
-            int totalCount = await multi.ReadFirstAsync<int>();
-            var players = await multi.ReadAsync<PlayerDto>();
+                DtoReaders.ReadPlayer,
+                cancellationToken);
 
             return new StaticPagedList<PlayerDto>(players, parameters.PageNumber, parameters.PageSize, totalCount);
         }

@@ -2,8 +2,6 @@
 
 using Features.Players;
 
-using FeaturesFeatures.Players;
-
 using Microsoft.AspNetCore.Http.HttpResults;
 
 using WebAPI.Contracts.Requests;

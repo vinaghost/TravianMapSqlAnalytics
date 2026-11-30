@@ -1,8 +1,7 @@
-﻿using System.Data;
-
-using Dapper;
+﻿using System.Data.Common;
 
 using Features.Shared.Constraints;
+using Features.Shared.Data;
 
 using Immediate.Handlers.Shared;
 
@@ -11,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Features.Servers
 {
     [Handler]
-    public sealed partial class GetMostPlayerServerQuery([FromKeyedServices(DatabaseConnectionType.Servers)] IDbConnection connection)
+    public sealed partial class GetMostPlayerServerQuery([FromKeyedServices(DatabaseConnectionType.Servers)] DbConnection connection)
     {
         public sealed record Query() : DefaultCachedQuery(nameof(GetMostPlayerServerQuery), false);
 
@@ -23,9 +22,7 @@ namespace Features.Servers
                 ORDER BY PlayerCount DESC
                 LIMIT 1;";
 
-            var serverUrl = await connection.QueryFirstOrDefaultAsync<string>(
-                new CommandDefinition(sql, cancellationToken: cancellationToken)
-            );
+            var serverUrl = await connection.ReadFirstStringAsync(sql, null, cancellationToken);
 
             return serverUrl ?? "";
         }
